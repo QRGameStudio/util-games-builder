@@ -121,7 +121,9 @@ async function main() {
             fs.writeFileSync(auxiliary_path + '.b64.txt', b64);
 
             fs.writeFileSync(htmlOutputPath + '.compiled.txt', b32);
-            fs.writeFileSync(auxiliary_path + '.b32a.txt', adaptiveCompression(b32));
+            if (b32.length <= 65536) {
+                fs.writeFileSync(auxiliary_path + '.b32a.txt', adaptiveCompression(b32));
+            }
             // noinspection HttpUrlsUsage
             fs.writeFileSync(auxiliary_path + '.b32.url.txt', `http://qrpr.eu/html.html#${b32}`);
 
@@ -277,16 +279,20 @@ function loadJS(js_path, sourceFiles = [], minify = true) {
     }
 
     for (let [match, code] of replaceMap.entries()) {
-        js = js.replace(match, code);
+        js = js.replace(match, () => code);
     }
 
     if (minify) {
-        js = uglifyes.minify(js, {
+        const minified = uglifyes.minify(js, {
             toplevel: true,
             mangle: {
                 reserved: ['$']
             }
-        }).code;
+        });
+        if (minified.error) {
+            throw new Error(`Failed to minify ${js_path}: ${minified.error.message || minified.error}`);
+        }
+        js = minified.code;
     }
 
     return js;
@@ -472,4 +478,7 @@ function printLine(len){
 
 main().then(() => {
     process.exit(0);
+}).catch((err) => {
+    console.error(err);
+    process.exit(1);
 });
